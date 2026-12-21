@@ -43,9 +43,17 @@ def register(mcp: FastMCP, client_factory: Callable[[], IngramMicroClient | None
         ] = None,
         page_number: Annotated[int | None, Field(description="Page number, default 1.")] = None,
         page_size: Annotated[int | None, Field(description="Records per page, max 100, default 25.")] = None,
+        group_name: Annotated[
+            str | None,
+            Field(description="Product group name.", strict=True, pattern=r"\S", max_length=256),
+        ] = None,
+        plan_id: Annotated[
+            str | None,
+            Field(description="Product plan ID as listed in the catalog.", strict=True, pattern=r"\S", max_length=128),
+        ] = None,
     ) -> str:
         """Search Ingram Micro's product catalog by keyword, vendor,
-        category, or SKU type. "What's the Ingram part number for Cisco
+        category, group, plan, or SKU type. "What's the Ingram part number for Cisco
         switch model X" or "list Microsoft cloud SKUs with discounts" both
         start here. Returns matching products with Ingram/vendor part
         numbers; call ingrammicro_get_price_and_availability next for
@@ -65,6 +73,11 @@ def register(mcp: FastMCP, client_factory: Callable[[], IngramMicroClient | None
             "pageNumber": page_number,
             "pageSize": page_size,
         }
+        # The search route uses planID. Product details separately use planId.
+        if group_name is not None:
+            params["groupName"] = group_name.strip()
+        if plan_id is not None:
+            params["planID"] = plan_id.strip()
         try:
             result = await client.get("/resellers/v6/catalog", params=params)
             return dump_json_capped(result)
