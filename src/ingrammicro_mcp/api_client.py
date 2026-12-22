@@ -203,3 +203,35 @@ class IngramMicroClient:
             return resp.json()
         except ValueError:
             return {"raw_response": resp.text}
+
+
+class GeneratedClient:
+    """Adapter for spec-generated tools (tools/generated.py): one generic request.
+
+    GET goes through IngramMicroClient.get (retries 429/5xx/network). Every other method is
+    sent exactly once, so an order, return or quote can never be placed twice by a retry.
+    """
+
+    def __init__(self, client: IngramMicroClient) -> None:
+        self._client = client
+
+    async def request(self, method: str, path: str, *, params=None, json_body=None, headers=None, **_unused: Any) -> Any:
+        if not path.startswith("/"):
+            raise IngramMicroError(400, "Invalid path")
+        c = self._client
+        if method == "GET":
+            return await c.get(path, params, headers)
+        from ._http import _get_http_client
+
+        token = await c._login()  # noqa: SLF001 - same package
+        try:
+            resp = await _get_http_client().request(
+                method,
+                f"{c._base_url}{path}",  # noqa: SLF001
+                headers=c._business_headers(token, headers),  # noqa: SLF001
+                params=c._clean_params(params),  # noqa: SLF001
+                json=json_body,
+            )
+        except httpx.RequestError as exc:
+            raise IngramMicroError(0, f"Network error calling Ingram Micro: {type(exc).__name__}") from exc
+        return c._handle(resp)  # noqa: SLF001
