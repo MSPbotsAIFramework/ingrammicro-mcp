@@ -109,7 +109,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], IngramMicroClient | None
         if client is None:
             return NO_TOKEN
         try:
-            result = await client.post("/resellers/v6/returns/create", json_body={"list": returns})
+            result = await client.write("POST", "/resellers/v6/returns/create", json_body={"list": returns})
             return dump_json_capped(result)
         except IngramMicroError as e:
             return e.to_envelope()

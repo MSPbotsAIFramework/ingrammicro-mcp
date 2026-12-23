@@ -1,4 +1,5 @@
 import contextvars
+import logging
 import sys
 from collections.abc import Callable
 
@@ -243,7 +244,7 @@ class GatewayTokenMiddleware:
                 _gateway_cloud_products_creds_var.reset(cloud_products_token)
 
 
-def create_mcp_server(settings: Settings) -> FastMCP:
+def create_mcp_server(settings: Settings, check_grant=None) -> FastMCP:
     """Build the FastMCP server instance and register all tools."""
     # DNS-rebinding protection is disabled because the container runs behind
     # mcp-gateway on an internal Docker network and is never publicly exposed.
@@ -278,6 +279,9 @@ def create_mcp_server(settings: Settings) -> FastMCP:
         stateless_http=True,
         json_response=True,
     )
+    # httpx logs full request URLs at INFO; the login URL carries the client secret in its query string.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
     client_factory: Callable[[], IngramMicroClient | None] = lambda: get_client_from_context(  # noqa: E731
         settings
@@ -320,5 +324,16 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     returns.register(mcp, client_factory)
     freight.register(mcp, client_factory)
     cloud.register(mcp, cloud_client_factory, cloud_products_client_factory)
+
+    # Spec-generated tools: every one (reads included) is off by default and is only
+    # registered when the server supplies check_grant (explicit-grant gate).
+    from .api_client import GeneratedClient
+    from .tools import generated
+
+    def generated_factory():
+        client = client_factory()
+        return None if client is None else GeneratedClient(client)
+
+    generated.register(mcp, generated_factory, check_grant=check_grant)
 
     return mcp

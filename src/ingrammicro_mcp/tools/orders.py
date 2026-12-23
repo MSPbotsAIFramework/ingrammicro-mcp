@@ -157,7 +157,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], IngramMicroClient | None
         if additional_attributes is not None:
             body["additionalAttributes"] = additional_attributes
         try:
-            result = await client.post("/resellers/v6/orders", body)
+            result = await client.write("POST", "/resellers/v6/orders", body)
             return dump_json_capped(result)
         except IngramMicroError as e:
             return e.to_envelope()
@@ -265,7 +265,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], IngramMicroClient | None
         if additional_attributes is not None:
             body["additionalAttributes"] = additional_attributes
         try:
-            result = await client.post("/resellers/v7/orders", body)
+            result = await client.write("POST", "/resellers/v7/orders", body)
             return dump_json_capped(result)
         except IngramMicroError as e:
             return e.to_envelope()

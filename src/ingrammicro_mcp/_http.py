@@ -31,6 +31,33 @@ def _get_http_client() -> httpx.AsyncClient:
     return _http_client
 
 
+# A change is sent through its own pool that never follows redirects: a replayed or re-sent
+# order, return or quote could be placed twice.
+_write_client: httpx.AsyncClient | None = None
+
+
+def _get_write_client() -> httpx.AsyncClient:
+    global _write_client
+    if _write_client is None:
+        _write_client = httpx.AsyncClient(timeout=_TIMEOUT, follow_redirects=False)
+    return _write_client
+
+
+async def _send_once(
+    method: str,
+    url: str,
+    *,
+    headers: dict[str, str],
+    params: dict | None = None,
+    json_body: Any = None,
+) -> httpx.Response:
+    """Send a change exactly once: no retry, no redirect. Raises _RequestFailed when no response arrived."""
+    try:
+        return await _get_write_client().request(method, url, headers=headers, params=params, json=json_body)
+    except httpx.RequestError as e:
+        raise _RequestFailed(f"{type(e).__name__} (no response; url={url})") from e
+
+
 # status_code -> (error code, retryable). status_code 0 means a network/
 # connection-level failure (no response at all).
 _STATUS_TO_CODE: dict[int, tuple[str, bool]] = {
