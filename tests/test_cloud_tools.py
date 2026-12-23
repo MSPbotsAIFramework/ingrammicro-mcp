@@ -498,7 +498,7 @@ def test_client_builds_request_body_with_subscription_id_per_product_and_optiona
 
     captured = {}
 
-    async def _fake_request_with_retry(method, url, headers=None, params=None, json_body=None):
+    async def _fake_request_with_retry(method, url, headers=None, params=None, json_body=None):  # the one-shot change sender
         captured["method"] = method
         captured["url"] = url
         captured["headers"] = headers
@@ -517,8 +517,8 @@ def test_client_builds_request_body_with_subscription_id_per_product_and_optiona
 
     import ingrammicro_mcp.cloud_api_client as cloud_api_client
 
-    original = cloud_api_client._request_with_retry
-    cloud_api_client._request_with_retry = _fake_request_with_retry
+    original = cloud_api_client.send_write
+    cloud_api_client.send_write = _fake_request_with_retry
     try:
         import asyncio
 
@@ -526,7 +526,7 @@ def test_client_builds_request_body_with_subscription_id_per_product_and_optiona
             client.create_change_order(subscription_id="sub-1", products=[{"mpn": "M365-E3", "quantity": 6}])
         )
     finally:
-        cloud_api_client._request_with_retry = original
+        cloud_api_client.send_write = original
 
     assert captured["method"] == "POST"
     assert captured["url"] == "https://x/orders"

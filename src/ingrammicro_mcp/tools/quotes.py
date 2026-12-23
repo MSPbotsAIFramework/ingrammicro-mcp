@@ -143,7 +143,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], IngramMicroClient | None
         if send_quote_copy is not None:
             body["sendQuoteCopy"] = send_quote_copy
         try:
-            result = await client.post("/resellers/v6/quotes/create", json_body=body)
+            result = await client.write("POST", "/resellers/v6/quotes/create", json_body=body)
             return dump_json_capped(result)
         except IngramMicroError as e:
             return e.to_envelope()

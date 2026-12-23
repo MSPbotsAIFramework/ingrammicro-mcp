@@ -18,7 +18,7 @@ CREDS = {
     "X-IngramMicro-Customer-Number": "20-222222",
     "X-IngramMicro-Country-Code": "US",
 }
-READ = {op["name"] for op in OPS if op["cls"] == "read"}
+ALL = {op["name"] for op in OPS}
 
 
 @pytest.fixture
@@ -58,7 +58,7 @@ async def test_listed_only_with_the_header(rpc):
     before = tools(rpc("tools/list"))
     after = tools(rpc("tools/list", headers=OPEN))
     new = set(after) - set(before)
-    assert new == READ and new
+    assert new == ALL
     assert all(after[n]["_meta"][explicit.MARK] is True for n in new)
     assert {n: after[n] for n in before} == before
     assert set(before) == {t.name for t in await create_mcp_server(Settings()).list_tools()}  # as built without any grant
@@ -74,13 +74,19 @@ def test_a_generated_tool_is_refused_without_the_header(rpc):
     assert any(r.url.path == "/resellers/v6/catalog" for r in rpc.sent)
 
 
-@pytest.mark.parametrize("cls", ["write", "high_risk", "restricted_read"])
-def test_the_header_does_not_open_writes_or_secrets(rpc, cls):
-    names = [op["name"] for op in OPS if op["cls"] == cls]
-    for name in names:
-        assert rpc("tools/call", {"name": name, "arguments": {"confirm": True}}, OPEN)["isError"]
+def test_every_class_is_listed_and_runs_with_the_header(rpc):
+    after = tools(rpc("tools/list", headers=OPEN))
+    assert {op["cls"] for op in OPS} == {"read", "restricted_read", "high_risk"}
+    for op in OPS:
+        assert after[op["name"]]["_meta"][explicit.MARK] is True
+        assert "confirm" not in after[op["name"]]["inputSchema"].get("properties", {})
+
+
+def test_a_change_is_refused_without_the_header(rpc):
+    for op in OPS:
+        if op["cls"] in ("write", "high_risk"):
+            assert rpc("tools/call", {"name": op["name"], "arguments": {}})["isError"]
     assert not rpc.sent
-    assert not set(names) & set(tools(rpc("tools/list", headers=OPEN)))
 
 
 def test_production_entry_passes_the_gate(monkeypatch):

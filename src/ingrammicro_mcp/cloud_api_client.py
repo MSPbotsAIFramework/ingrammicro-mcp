@@ -62,7 +62,7 @@ import base64
 from typing import Any
 
 from ._http import _request_with_retry, _RequestFailed
-from .api_client import IngramMicroError
+from .api_client import IngramMicroError, send_write, write_result
 
 
 def _error_message(resp: Any) -> str:
@@ -189,7 +189,7 @@ class CloudMarketplaceClient:
         if total is not None:
             body["total"] = total
         try:
-            resp = await _request_with_retry(
+            resp = await send_write(
                 "POST",
                 f"{self._base_url}/orders",
                 headers={
@@ -200,8 +200,8 @@ class CloudMarketplaceClient:
                 json_body=body,
             )
         except _RequestFailed as e:
-            raise IngramMicroError(0, e.message) from e
-        return self._handle(resp)
+            raise IngramMicroError(0, e.message, write=True) from e
+        return write_result(resp, _error_message)
 
     def _handle(self, resp: Any) -> Any:
         if resp.status_code >= 400:
