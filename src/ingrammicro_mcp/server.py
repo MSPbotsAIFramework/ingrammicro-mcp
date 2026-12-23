@@ -1,4 +1,5 @@
 import contextvars
+import logging
 import sys
 from collections.abc import Callable
 
@@ -278,6 +279,9 @@ def create_mcp_server(settings: Settings, check_grant=None) -> FastMCP:
         stateless_http=True,
         json_response=True,
     )
+    # httpx logs full request URLs at INFO; the login URL carries the client secret in its query string.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
     client_factory: Callable[[], IngramMicroClient | None] = lambda: get_client_from_context(  # noqa: E731
         settings

@@ -177,3 +177,15 @@ async def test_old_tools_report_unknown_outcome(net):
         err = json.loads(text)["error"]
         assert "may already have been carried out" in err["message"] and err["retryable"] is False, name
         assert len(net["sent"]) == 1, name
+
+
+@pytest.mark.asyncio
+async def test_login_secret_is_not_logged(net, caplog):
+    import logging
+
+    from ingrammicro_mcp.config import Settings
+    from ingrammicro_mcp.server import create_mcp_server
+
+    create_mcp_server(Settings())
+    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+    assert logging.getLogger("httpcore").getEffectiveLevel() >= logging.WARNING
